@@ -44,10 +44,18 @@ older in-flight releases cannot overwrite a newer `latest` image.
 Run `make tests` for the tag selection and source-verification tests.
 
 Release Please's `GITHUB_TOKEN`-created proposals do not automatically trigger
-PR workflows. Before merging one, validate its exact head from the Actions UI:
-run the **Docker** workflow on `main`, set `image_sha` to the proposal's full
-commit SHA, leave `release_tag` empty, and keep `validate_only` enabled. This
-runs the same two-platform build without registry credentials or publication.
+PR workflows. Before merging one, check out the proposal's exact full commit
+SHA in an isolated worktree and run `make tests` there. This validates the
+proposal's repository files, including agreement between `version.txt` and the
+release manifest.
+
+Then validate that same SHA from the Actions UI: run the **Docker** workflow
+on `main`, set `image_sha` to the proposal's full commit SHA, leave
+`release_tag` empty, and keep `validate_only` enabled. This runs the two-platform
+image build without registry credentials or publication. The workflow's
+`make tests` step tests its trusted `main` checkout; `image_sha` selects only
+the image build context. Require both the proposal checkout's tests and the
+validation-only image build before merging.
 
 Registry publication is not atomic. If a release publishes to only one registry,
 preserve that image: do not rerun the build or overwrite the successful version

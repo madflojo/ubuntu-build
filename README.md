@@ -12,9 +12,13 @@ It includes:
 Mount your project and run its build command. For a project with a Makefile:
 
 ```sh
-docker run --rm -v "$PWD:/workspace" -w /workspace \
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD:/workspace" -w /workspace \
   madflojo/ubuntu-build:latest make
 ```
+
+The command uses your host UID and GID so build output is owned by you, and
+provides a writable home directory inside the temporary container.
 
 Images target `linux/amd64` and `linux/arm64`. You can pull from either registry:
 
@@ -33,8 +37,8 @@ For example, replace the image in the command above with
 
 Release versions are independent of the Ubuntu base version. New releases use
 `vMAJOR.MINOR.PATCH`; legacy tags such as `v22.04` and `v24.04` keep their names.
-For byte-identical builds, pin the image by digest. Tags such as `latest` and
-`unstable` can change.
+Pin an image digest when you need the same image contents each time. Tags can
+change; pinning the image does not fix your other build inputs.
 
 ## Contributing
 
