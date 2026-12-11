@@ -24,8 +24,14 @@ Images are built for `linux/amd64` and `linux/arm64` and published to both
 - Pull requests build and validate the image without logging in or publishing.
 - Pushes to `main` publish `unstable`. Delayed builds cannot replace a newer
   main commit's image.
-- Version tags publish their exact version. Only the highest stable version
-  also updates `latest`; older versions and prereleases cannot replace it.
+- Supported version tags publish their exact version. Only the highest stable
+  version also updates `latest`; older versions and prereleases cannot replace it.
+  New tags use `vMAJOR.MINOR.PATCH` without leading zeroes, optionally followed
+  by a `-suffix` whose first character is alphanumeric and remaining characters
+  are alphanumeric, dots, or hyphens (for example, `v24.4.2-alpha.1`). Build
+  metadata (`+...`) and suffixes beginning with a hyphen, such as
+  `v24.4.2--alpha`, are not supported. The workflow's `v*` trigger is only an
+  event filter; the tag planner rejects unsupported formats before publication.
 
 Release Please opens a release proposal from Conventional Commits on `main`.
 Use `fix:` for a patch, `feat:` for a minor release, and `!` or
@@ -56,7 +62,32 @@ commit SHA, leave `release_tag` empty, and keep `validate_only` enabled. This
 runs the same two-platform build without registry credentials or publication.
 
 Registry publication is not atomic. If a release publishes to only one registry,
-rerun the **Docker** workflow on `main` with that existing `release_tag`, its
-exact full commit SHA as `image_sha`, and `validate_only` disabled. The workflow
-verifies that tag and SHA agree, retries both registries, and recomputes whether
-`latest` applies. Do not create another release just to retry an image push.
+preserve that image: do not rerun the build or overwrite the successful version
+tag. The same Git commit can produce different contents when the Ubuntu base
+image or apt packages change.
+
+Confirm the existing release tag and its exact Git commit SHA, then obtain the
+published multi-platform **index digest** from the successful build's output.
+Before copying, inspect the version tag in both registries. The successful
+registry must still resolve to the recorded index digest. Proceed only if the
+destination version tag is confirmed absent or already has that same digest.
+Stop on a different digest or an indeterminate authentication/network result;
+an inspection error does not prove that a tag is absent.
+With [Skopeo](https://github.com/podman-container-tools/skopeo/blob/main/docs/skopeo-copy.1.md)
+installed and authenticated to the relevant registries, copy all platforms by
+that digest into the failed registry. For example, if GHCR succeeded and Docker
+Hub failed, replace the example tag and digest below with the recorded values:
+
+```sh
+RELEASE_TAG=v24.4.1
+SOURCE_DIGEST=sha256:REPLACE_WITH_RECORDED_INDEX_DIGEST
+skopeo copy --all --preserve-digests \
+  "docker://ghcr.io/madflojo/ubuntu-build@${SOURCE_DIGEST}" \
+  "docker://docker.io/madflojo/ubuntu-build:${RELEASE_TAG}"
+```
+
+Reverse the registry references if Docker Hub succeeded instead. `--all` copies
+both platforms and the index; `--preserve-digests` fails if the destination
+cannot retain their digests. Verify the destination version tag resolves to the
+recorded index digest. Leave `latest` unchanged during this repair, and do not
+create another Git release or tag.
