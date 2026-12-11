@@ -108,3 +108,11 @@ both platforms and the index; `--preserve-digests` fails if the destination
 cannot retain their digests. Verify the destination version tag resolves to the
 recorded index digest. Leave `latest` unchanged during this repair, and do not
 create another Git release or tag.
+
+Each registry retains its pre-recovery `latest` value (or its absence). After a
+partial push, one may point at the recovered version while the other still
+points at an older release. Version-only recovery deliberately avoids rolling
+back a newer `latest` while repairing an older version. The next successful
+publication of the highest stable Git version to both registries updates both
+`latest` aliases; publishing an older version or prerelease does not. Until
+then, use the repaired version tag or verified digest for matching images.
