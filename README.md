@@ -26,6 +26,7 @@ Images are built for `linux/amd64` and `linux/arm64` and published to both
   main commit's image.
 - Supported version tags publish their exact version. Only the highest stable
   version also updates `latest`; older versions and prereleases cannot replace it.
+  Tags are limited to 128 characters in total, including the `v` prefix.
   New tags use `vMAJOR.MINOR.PATCH` without leading zeroes, optionally followed
   by a `-suffix` whose first character is alphanumeric and remaining characters
   are alphanumeric, dots, or hyphens (for example, `v24.4.2-alpha.1`). Build
@@ -66,8 +67,24 @@ preserve that image: do not rerun the build or overwrite the successful version
 tag. The same Git commit can produce different contents when the Ubuntu base
 image or apt packages change.
 
-Confirm the existing release tag and its exact Git commit SHA, then obtain the
-published multi-platform **index digest** from the successful build's output.
+Before inspecting or copying images, coordinate a quiet publishing window.
+Stop new release merges, `main`/tag pushes, and manual publication dispatches.
+Let every active and queued Docker publication finish, confirm the publication
+queue is empty, and keep all publishers (including any external tools) quiet
+until the copy and final verification are complete. Do not cancel an upload
+in flight. The manual copy does not join the Actions concurrency queue.
+
+Confirm the original failed run's release tag and exact source commit SHA.
+In that run's **Build image and publish only authorized events** step log, find
+the completed `exporting manifest list sha256:<64 hex characters> ... done`
+line for the final multi-platform image index. BuildKit logs this index digest
+before pushing to the registries, so it remains available in the failed run's
+log even when a later registry push fails. Use this **index digest**, not an
+individual platform manifest, image config digest, or a later build's digest.
+If the original log is missing, truncated, ambiguous, or lacks that completed
+index export, stop recovery; do not invent the expected digest from a registry's
+current mutable tag or rebuild it.
+
 Before copying, inspect the version tag in both registries. The successful
 registry must still resolve to the recorded index digest. Proceed only if the
 destination version tag is confirmed absent or already has that same digest.

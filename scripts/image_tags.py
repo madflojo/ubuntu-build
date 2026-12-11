@@ -13,6 +13,8 @@ SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def version(tag):
+    if len(tag) > 128:
+        raise ValueError("Image version tags must not exceed 128 characters")
     match = SEMVER.fullmatch(tag)
     if match:
         return tuple(int(value) for value in match.groups()[:3]), bool(match[4])

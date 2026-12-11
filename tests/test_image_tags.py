@@ -53,6 +53,24 @@ class ImageTagsTests(unittest.TestCase):
         result = self.plan(ref="refs/tags/v25.0.0-rc.1")
         self.assertFalse(any(tag.endswith(":latest") for tag in result["tags"]))
 
+    def test_image_version_tag_length_limit(self):
+        prefix = "v24.4.2-"
+        for length in (127, 128):
+            tag = prefix + "a" * (length - len(prefix))
+            with self.subTest(length=length):
+                result = self.plan(ref="refs/tags/" + tag)
+                self.assertEqual(result["tags"], [
+                    "ghcr.io/madflojo/ubuntu-build:" + tag,
+                    "docker.io/madflojo/ubuntu-build:" + tag])
+        too_long = prefix + "a" * (129 - len(prefix))
+        for options in (dict(ref="refs/tags/" + too_long),
+                        dict(event="workflow_dispatch", release_tag=too_long,
+                             image_sha="b" * 40)):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "128"):
+                self.plan(**options)
+        with self.assertRaisesRegex(ValueError, "128"):
+            module.version("v" + "1" * 124 + ".1.1")
+
     def test_reusable_release_takes_precedence_over_main_context(self):
         result = self.plan(release_tag="v24.4.1", image_sha="b" * 40)
         self.assertEqual(result["sha"], "b" * 40)
